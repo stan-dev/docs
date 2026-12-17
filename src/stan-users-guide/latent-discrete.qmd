@@ -217,24 +217,26 @@ p(s,D \mid e,l)$ for the values of the early and late rates, $e$ and $l$,
 in the iteration.  In each iteration after convergence, the early and
 late disaster rates, $e$ and $l$, are drawn from the posterior
 $p(e,l \mid D)$ by MCMC sampling and the associated `lp` calculated.
-The value of `lp` may be normalized to calculate $p(s \mid e,l,D)$ in
-each iteration, based on on the current values of $e$ and $l$.
-Averaging over iterations provides an unnormalized probability
-estimate of the change point being $s$ (see below for the normalizing
-constant),
-\begin{align*}
-p(s \mid D) &\propto q(s \mid D) \\
- &= \frac{1}{M} \sum_{m=1}^{M} \exp(\texttt{lp}[m,s]).
-\end{align*}
-where $\texttt{lp}[m,s]$ represents the value of `lp` in
-posterior draw $m$ for change point $s$.  By averaging over draws,
-$e$ and $l$ are themselves marginalized out, and the result has no
-dependence on a given iteration's value for $e$ and $l$.  A final
-normalization then produces the quantity of interest, the posterior
-probability of the change point being $s$ conditioned on the data $D$,
+The $T$-vector `lp` may be normalized with `softmax` to calculate
+$p(s \mid e,l,D)$ in each iteration, based on the current values of
+$e$ and $l$.  The result is a $T$-simplex with one probability for each
+possible change point, and the entry for change point $s$ is
 $$
-p(s \mid D) = \frac{q(s \mid D)}{\sum_{s'=1}^T q(s' \mid D)}.
+p(s \mid e,l,D) = \texttt{softmax}(\texttt{lp})[s].
 $$
+Given $M$ posterior draws, let $\texttt{lp}^{(m)}$ be the value of the
+$T$-vector `lp` in draw $m$.  Averaging the normalized probabilities
+over draws provides an estimate of the quantity of interest, the
+posterior probability of the change point being $s$ conditioned on the
+data $D$,
+$$
+p(s \mid D)
+\approx \frac{1}{M} \sum_{m=1}^{M}
+  \texttt{softmax}(\texttt{lp}^{(m)})[s].
+$$
+By averaging over draws, $e$ and $l$ are themselves marginalized out,
+and the result has no dependence on a given iteration's value for $e$
+and $l$.
 
 A plot of the values of $\log p(s \mid D)$ computed using Stan 2.4's
 default MCMC implementation is shown in the posterior plot.

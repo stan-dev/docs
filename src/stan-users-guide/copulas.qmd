@@ -77,7 +77,7 @@ Following the three-step process for implementing copulas in Stan:
 
 1. **Accumulate marginal log likelihoods**: The exponential log densities are added to the target in the line `target += exponential_lpdf(y[n] | lambda)`
 2. **Transform to uniform variables**: The exponential CDF transforms the data to uniform variables: `exponential_cdf(y[n, d] | lambda[d])`
-3. **Calculate copula density**: The transformed variables are converted to normal scale using `inv_Phi` and the multivariate normal log density is computed: `z ~ multi_normal_cholesky(zeros, L_Omega)`
+3. **Calculate copula density**: The transformed variables are converted to normal scale using `inv_Phi`, and the log copula density is added to the target as the multivariate normal log density minus the standard normal log density: `target += multi_normal_cholesky_lpdf(z | zeros, L_Omega) - std_normal_lpdf(z)`
 
 The following example demonstrates a Gaussian copula with exponential marginal distributions. Note that while the copula is Gaussian, the marginals are exponential.
 
@@ -85,7 +85,7 @@ The following example demonstrates a Gaussian copula with exponential marginal d
 data {
   int<lower=0> N;  // number of observations
   int<lower=0> D;  // number of dimensions
-  vector<lower=0>[D] y[N];  // data
+  array[N] vector<lower=0>[D] y;  // data
 }
 
 transformed data {
@@ -118,8 +118,9 @@ model {
       // Transform to standard normal
       z[d] = inv_Phi(u_d);
     }
-    // Multivariate normal log density with correlation matrix
-    z ~ multi_normal_cholesky(zeros, L_Omega);
+    // Gaussian copula log density with correlation matrix
+    target += multi_normal_cholesky_lpdf(z | zeros, L_Omega)
+              - std_normal_lpdf(z);
   }
 }
 

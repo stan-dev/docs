@@ -67,7 +67,7 @@ data {
 parameters {
   real mu;
   real<lower=0.0> sigma;
-  real left_limit;
+  real<upper=min(y)> left_limit;  // left_limit < y[n]
 }
 
 model {
@@ -75,10 +75,10 @@ model {
   sigma ~ normal(0, 1);
   left_limit ~ normal(0, 1);
   target += normal_lpdf(y | mu, sigma);
-  target += -log(integrate_1d_double_exponential(normal_density,
-                                                 left_limit,
-                                                 positive_infinity(),
-                                                 mu, sigma));
+  target += -N * log(integrate_1d_double_exponential(normal_density,
+                                                     left_limit,
+                                                     positive_infinity(),
+                                                     mu, sigma));
 }
 ```
 

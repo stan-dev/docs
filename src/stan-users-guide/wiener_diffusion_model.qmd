@@ -144,12 +144,12 @@ model {
   for (i in 1:N) {
     if (resp[i] == 1) {
       // upper boundary
-      target += wiener_full_lpdf(rt[i] | a, t0, w, v,
-                                         sv, sw, st0);
+      target += wiener_lpdf(rt[i] | a, t0, w, v,
+                                    sv, sw, st0);
     } else {
       // lower boundary: mirror drift and starting point
-      target += wiener_full_lpdf(rt[i] | a, t0, one_minus_w,
-                                         neg_v, sv, sw, st0);
+      target += wiener_lpdf(rt[i] | a, t0, one_minus_w,
+                                    neg_v, sv, sw, st0);
     }
   }
 }
@@ -348,22 +348,22 @@ diffusion model at the response-1-boundary:
 model {
   real log_denom = log_diff_exp(
     log_sum_exp(
-      wiener_lcdf_unnorm(right_bound | a, t0, w, v, sv, sw, st),
-      wiener_lcdf_unnorm(right_bound | a, t0, one_minus_w, neg_v,
-                                       sv, sw, st)),
+      wiener_lcdf_unnorm(right_bound, a, t0, w, v, sv, sw, st0),
+      wiener_lcdf_unnorm(right_bound, a, t0, one_minus_w, neg_v,
+                                      sv, sw, st0)),
     log_sum_exp(
-      wiener_lcdf_unnorm(left_bound | a, t0, w, v, sv, sw, st),
-      wiener_lcdf_unnorm(left_bound | a, t0, one_minus_w, neg_v,
-                                      sv, sw, st)));
+      wiener_lcdf_unnorm(left_bound, a, t0, w, v, sv, sw, st0),
+      wiener_lcdf_unnorm(left_bound, a, t0, one_minus_w, neg_v,
+                                     sv, sw, st0)));
   // likelihood
   for (i in 1:N) {
     if (resp[i] == 1) {
       // response -1 boundary
-      target += wiener_lpdf (rt[i] | a, t0, w, v, sv, sw, st);
-    } else { 
+      target += wiener_lpdf (rt[i] | a, t0, w, v, sv, sw, st0);
+    } else {
       // response -0 boundary ( mirror v and w)
       target += wiener_lpdf (rt[i] | a, t0, one_minus_w, neg_v,
-                                     sv, sw, st);
+                                     sv, sw, st0);
     }
   } // end for
   target += -N * log_denom;
@@ -417,19 +417,19 @@ model {
 
   // likelihood (response = 0)
   target += N_cens_left_0 
-         * wiener_lcdf_unnorm(left_bound | a, t0, one_minus_w, neg_v,
-                                           sv, sw, st0);
+         * wiener_lcdf_unnorm(left_bound, a, t0, one_minus_w, neg_v,
+                                          sv, sw, st0);
 
-  target += N_cens_right_0 
-         * wiener_lccdf_unnorm(right_bound | a, t0, one_minus_w, neg_v,
-                                             sv, sw, st0);
+  target += N_cens_right_0
+         * wiener_lccdf_unnorm(right_bound, a, t0, one_minus_w, neg_v,
+                                            sv, sw, st0);
 
   // likelihood (response = 1)
-  target += N_cens_left_1 
-         * wiener_lcdf_unnorm(left_bound | a, t0, w, v, sv, sw, st0);
+  target += N_cens_left_1
+         * wiener_lcdf_unnorm(left_bound, a, t0, w, v, sv, sw, st0);
 
-  target += N_cens_right_1 
-         * wiener_lccdf_unnorm(right_bound | a, t0, w, v, sv, sw, st0);
+  target += N_cens_right_1
+         * wiener_lccdf_unnorm(right_bound, a, t0, w, v, sv, sw, st0);
 }
 ```
 
@@ -462,25 +462,25 @@ model {
     if (resp [i] == 1) { 
       // upper response boundary
       if (censored[i] == 0) {
-        target += wiener_lcdf_unnorm(left_bound | a, t0, w, v, 
-                                                  sv, sw, st0);
+        target += wiener_lcdf_unnorm(left_bound, a, t0, w, v,
+                                                 sv, sw, st0);
       } else if (censored[i] == 1) {
         target += wiener_lpdf(y[i] | a, t0, w, v, sv, sw, st0);
       } else if (censored[i] == 2) {
-         target += wiener_lccdf_unnorm(right_bound | a, t0, w, v,
-                                                     sv, sw, st0);
+         target += wiener_lccdf_unnorm(right_bound, a, t0, w, v,
+                                                    sv, sw, st0);
       }
     } else { 
       // lower response boundary (mirror drift and // starting point!)
       if (censored[i] == 0) {
-        target += wiener_lcdf_unnorm(left_bound | a, t0, one_minus_w,
-                                                  neg_v, sv, sw, st0);
+        target += wiener_lcdf_unnorm(left_bound, a, t0, one_minus_w,
+                                                 neg_v, sv, sw, st0);
       } else if (censored[i] == 1) {
         target += wiener_lpdf(y[i] | a, t0, one_minus_w, neg_v,
                                      sv, sw, st0);
       } else if (censored[i] == 2) {
-        target += wiener_lccdf_unnorm(right_bound | a, t0, one_minus_w,
-                                                    neg_v, sv, sw, st0);
+        target += wiener_lccdf_unnorm(right_bound, a, t0, one_minus_w,
+                                                   neg_v, sv, sw, st0);
       }
     }
   }
@@ -545,6 +545,8 @@ functions {
                           array[] int resp, real right_bound,
                           array[] int censored) {
     real ans = 0;
+    real one_minus_w = 1 - w;
+    real neg_v = -v;
     for (i in start:end) {
       if (censored[i] == 1) {
         // not censored
@@ -560,9 +562,9 @@ functions {
       } else { 
         // censored
         ans += log_sum_exp (
-          wiener_lccdf_unnorm(right_bound | a, t0, w, v, sv, sw, st),
-          wiener_lccdf_unnorm(right_bound | a, t0, one_minus_w,
-                                            neg_v, sv, sw, st);
+          wiener_lccdf_unnorm(right_bound, a, t0, w, v, sv, sw, st),
+          wiener_lccdf_unnorm(right_bound, a, t0, one_minus_w,
+                                           neg_v, sv, sw, st));
       }
     }
     return ans;
@@ -575,7 +577,7 @@ the function `reduce_sum()`.
 
 ```stan
   target += reduce_sum(partial_sum_wiener, rt, 1,
-    a, t0, w, v, sv, sw, st, resp, right_bound, censored);
+    a, t0, w, v, sv, sw, st0, resp, right_bound, censored);
 }
 ```
 

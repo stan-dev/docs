@@ -539,7 +539,7 @@ functions {
   // covariance function
   matrix cov_function(real rho, real alpha, array[] real x, int N, real delta) {
     matrix[N, N] K = gp_exp_quad_cov(x, alpha, rho);
-    return add_diag(K, delta)
+    return add_diag(K, delta);
   }
 
 }
@@ -568,7 +568,7 @@ $\log p(y \mid \rho, \alpha, a)$.
 model {
   rho ~ inv_gamma(5, 5);
   alpha ~ std_normal();
-  sigma ~ std_normal();
+  a ~ std_normal();
 
   target += laplace_marginal(ll_function, (a, y), hessian_block_size,
                              cov_function, (rho, alpha, x, N, delta));
@@ -597,6 +597,7 @@ transformed data {
   laplace_ops.4 = 1;              // solver type being used.
   laplace_ops.5 = 1000;           // max number of steps for linesearch.
   laplace_ops.6 = 1;              // allow_fallback (1: TRUE, 0: FALSE)
+}
 ```
 If users want to depart from the defaults for only some of the control
 parameters, a tuple with the default values (as above) can be created with the
@@ -604,14 +605,14 @@ helper callable `generate_laplace_options()`, and the specific control
 parameter can then be modified,
 ```stan
 transformed data {
-  tuple(vector[N], real, int, int, int, int, int) laplace_ops =
+  tuple(vector[N], real, int, int, int, int) laplace_ops =
     generate_laplace_options(N);
 
   laplace_ops.2 = 1e-6; // make tolerance of the optimizer less strict.
 }
 ```
 The tuple `laplace_ops` is then passed to `laplace_marginal_tol`
-and `laplace_rng_tol`.
+and `laplace_latent_tol_rng`.
 ```stan
 model {
 // ...
@@ -622,9 +623,9 @@ model {
 }
 
 generated quantities {
-  vector[N] f = laplace_latent_rng(ll_function, (a, y), hessian_block_size,
-                                   cov_function, (rho, alpha, x, N, delta),
-                                   laplace_ops);
+  vector[N] f = laplace_latent_tol_rng(ll_function, (a, y), hessian_block_size,
+                                       cov_function, (rho, alpha, x, N, delta),
+                                       laplace_ops);
 }
 
 ```
@@ -643,24 +644,24 @@ for a single $f_j$.
 ```stan
 transformed data {
   // ...
-  array[n_obs] int y_index;
-  for (i in 1:n_obs) y_index[i] = i - 1;
+  array[N] int y_index;
+  for (i in 1:N) y_index[i] = i;
 }
 
 // ...
 
-transformed parameter {
+transformed parameters {
   vector[N] m = rep_vector(a, N);
 }
 
 model {
   // ...
-  target += laplace_marginal_poisson_log_lpmf(y | y_index, m,
+  target += laplace_marginal_poisson_log_lpmf(y | y_index, m, hessian_block_size,
                                        cov_function, (rho, alpha, x, N, delta));
 }
 
 generated quantities {
-  vector[N] f = laplace_latent_poisson_log_rng(y, y_index, m,
+  vector[N] f = laplace_latent_poisson_log_rng(y, y_index, m, hessian_block_size,
                                    cov_function, (rho, alpha, x, N, delta));
 }
 
@@ -668,7 +669,7 @@ generated quantities {
 
 As before, we could specify the control parameters for the embedded Laplace
 approximation using `laplace_marginal_tol_poisson_log_lpmf` and
-`laplace_latent_tol_poisson_log_nrg`.
+`laplace_latent_tol_poisson_log_rng`.
 
 Marginalization with a Laplace approximation can lead to faster inference,
 however it also introduces an approximation error. In practice, this error
@@ -724,7 +725,7 @@ functions {
   // covariance function
   matrix cov_function(real rho, real alpha, array[] real x, int N, real delta) {
     matrix[N, N] K = gp_exp_quad_cov(x, alpha, rho);
-    return add_diag(K, delta)
+    return add_diag(K, delta);
   }
 }
 
